@@ -81,3 +81,21 @@ describe("HTML report — after-reject badge", () => {
     expect(html).toContain("1 non-essential set after reject");
   });
 });
+
+
+describe("HTML report incomplete scans", () => {
+  it("labels an untested rejection as untested", () => {
+    const result = makeResult([], []);
+    result.errors.push("No reject button found — could not test rejection flow");
+    const html = generateHtmlReport(result);
+    expect(html).toContain("Not tested: rejection could not be completed");
+    expect(html).toContain("Incomplete checks:");
+  });
+  it("does not recommend a CMP solely because a banner was not found", () => {
+    const result = makeResult([], []);
+    result.modal.detected = false;
+    const html = generateHtmlReport(result);
+    expect(html).not.toContain("Deploy a CMP solution");
+    expect(html).toContain("No banner detected; review whether consent is required");
+  });
+});

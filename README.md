@@ -1,6 +1,6 @@
 # gdpr-cookie-scanner
 
-> Fork safety improvement: scans now stop when either navigation fails, returns an HTTP error, or returns a non-HTML response. A failed page must not receive a passing score. This does not prove that a successful response is the intended page or that detection is complete. Review redirects, blocked pages, untested consent flows, unknown trackers, storage technologies and all findings manually. Scores and legal assessments are only heuristic.
+> Fork safety improvements: Greek consent-button detection; warnings for untested rejection; correct same-host handling in strict mode; response metadata capture; cookie identity includes path; and scans now stop when either navigation fails, returns an HTTP error, or returns a non-HTML response. A failed page must not receive a passing score. This does not prove that a successful response is the intended page or that detection is complete. Review redirects, blocked pages, untested consent flows, unknown trackers, storage technologies and all findings manually. Scores and legal assessments are only heuristic.
 
 
 [![CI](https://github.com/Slashgear/gdpr-cookie-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/Slashgear/gdpr-cookie-scanner/actions/workflows/ci.yml)

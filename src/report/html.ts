@@ -410,6 +410,8 @@ export function generateHtmlReport(result: ScanResult): string {
 
   ${buildHero(hostname, scanDate, durationSec, grade, total, color)}
 
+  <div class="section"><div class="section-body"><strong>Limits:</strong> This automated score is not a legal conclusion. A missing banner, unknown trackers, blocked content, or untested consent actions require manual review. Only the visited page and observed activity are assessed.${result.errors.length ? `<br><strong>Incomplete checks:</strong> ${result.errors.map(esc).join("; ")}` : ""}</div></div>
+
   ${buildScoreGrid(breakdown)}
 
   ${buildIssuesSection(criticalIssues, warningIssues)}
@@ -454,7 +456,7 @@ function buildHero(
   </div>
   <div class="hero-score">
     <div><span class="score-num" style="color:${color}">${total}</span><span class="score-den">/100</span></div>
-    <div class="score-label">Compliance score</div>
+    <div class="score-label">Automated heuristic score</div>
   </div>
 </div>`;
 }
@@ -922,7 +924,7 @@ function buildRecommendationsSection(result: ScanResult): string {
   const { issues } = compliance;
   const has = (type: string) => issues.some((i) => i.type === type);
 
-  if (!modal.detected)
+  if (!modal.detected && [...result.cookiesBeforeInteraction, ...result.cookiesAfterAccept, ...result.networkBeforeInteraction, ...result.networkAfterAccept].some((item) => item.requiresConsent))
     recs.push(
       "Deploy a CMP solution (Axeptio, Didomi, OneTrust, Cookiebot) that displays a consent modal before any non-essential cookie.",
     );
@@ -987,6 +989,7 @@ function buildChecklistSection(result: ScanResult): string {
   const { modal, compliance } = result;
   const { issues } = compliance;
   const hasIssue = (type: string) => issues.some((i) => i.type === type);
+  const rejectUntested = result.errors.some((e) => /reject/i.test(e));
 
   type Row = { category: string; rule: string; status: "ok" | "ko" | "warn"; detail: string };
   const rows: Row[] = [];
@@ -997,22 +1000,22 @@ function buildChecklistSection(result: ScanResult): string {
   push(
     "Consent",
     "Consent modal detected",
-    modal.detected ? "ok" : "ko",
-    modal.detected ? `Detected (${modal.selector})` : "No consent banner found",
+    modal.detected ? "ok" : "warn",
+    modal.detected ? `Detected (${modal.selector})` : "No banner detected; review whether consent is required",
   );
 
   const preTicked = modal.checkboxes.filter((c) => c.isCheckedByDefault);
   push(
     "Consent",
     "No pre-ticked checkboxes",
-    preTicked.length === 0 ? "ok" : "ko",
-    preTicked.length === 0 ? "None detected" : `${preTicked.length} pre-ticked`,
+    !modal.detected ? "warn" : preTicked.length === 0 ? "ok" : "ko",
+    !modal.detected ? "Not tested: no banner detected" : preTicked.length === 0 ? "None detected" : `${preTicked.length} pre-ticked`,
   );
 
   push(
     "Consent",
     "Unambiguous accept label",
-    !modal.detected || !hasIssue("misleading-wording") ? "ok" : "warn",
+    !modal.detected || hasIssue("misleading-wording") ? "warn" : "ok",
     modal.buttons.find((b) => b.type === "accept")?.text ?? "No accept button",
   );
 
@@ -1020,7 +1023,7 @@ function buildChecklistSection(result: ScanResult): string {
     "Easy refusal",
     "Reject button at first layer",
     !modal.detected
-      ? "ko"
+      ? "warn"
       : hasIssue("no-reject-button") || hasIssue("buried-reject")
         ? "ko"
         : "ok",
@@ -1030,7 +1033,7 @@ function buildChecklistSection(result: ScanResult): string {
   push(
     "Easy refusal",
     "Reject ≤ clicks than accept",
-    !modal.detected ? "ko" : hasIssue("click-asymmetry") ? "ko" : "ok",
+    !modal.detected ? "warn" : hasIssue("click-asymmetry") ? "ko" : "ok",
     (() => {
       const a = modal.buttons.find((b) => b.type === "accept");
       const r = modal.buttons.find((b) => b.type === "reject");
@@ -1041,8 +1044,8 @@ function buildChecklistSection(result: ScanResult): string {
   push(
     "Easy refusal",
     "Button size symmetry",
-    !modal.detected ? "ko" : hasIssue("asymmetric-prominence") ? "warn" : "ok",
-    hasIssue("asymmetric-prominence")
+    !modal.detected ? "warn" : hasIssue("asymmetric-prominence") ? "warn" : "ok",
+    !modal.detected ? "Not tested: no banner detected" : hasIssue("asymmetric-prominence")
       ? "Accept button is significantly larger"
       : "Comparable sizes",
   );
@@ -1050,7 +1053,7 @@ function buildChecklistSection(result: ScanResult): string {
   push(
     "Transparency",
     "Granular controls available",
-    !modal.detected ? "ko" : modal.hasGranularControls ? "ok" : "warn",
+    !modal.detected ? "warn" : modal.hasGranularControls ? "ok" : "warn",
     modal.hasGranularControls
       ? `${modal.checkboxes.length} control(s) detected`
       : "No granular controls",
@@ -1059,7 +1062,7 @@ function buildChecklistSection(result: ScanResult): string {
   push(
     "Transparency",
     "Privacy policy in modal",
-    !modal.detected ? "ko" : modal.privacyPolicyUrl ? "ok" : "warn",
+    !modal.detected ? "warn" : modal.privacyPolicyUrl ? "ok" : "warn",
     modal.privacyPolicyUrl ?? "Not found",
   );
 
@@ -1087,8 +1090,8 @@ function buildChecklistSection(result: ScanResult): string {
   push(
     "Cookie behavior",
     "No non-essential cookie set after reject",
-    persistAfterReject.length === 0 ? "ok" : "ko",
-    persistAfterReject.length === 0 ? "None set" : `${persistAfterReject.length} set after reject`,
+    rejectUntested ? "warn" : persistAfterReject.length === 0 ? "ok" : "ko",
+    rejectUntested ? "Not tested: rejection could not be completed" : persistAfterReject.length === 0 ? "None detected" : `${persistAfterReject.length} set after reject`,
   );
 
   const preTrackers = result.networkBeforeInteraction.filter(
@@ -1108,9 +1111,9 @@ function buildChecklistSection(result: ScanResult): string {
 
   const statusCell = (status: "ok" | "ko" | "warn") =>
     status === "ok"
-      ? `<span class="status-ok">✓ Compliant</span>`
+      ? `<span class="status-ok">✓ Check passed</span>`
       : status === "ko"
-        ? `<span class="status-ko">✗ Non-compliant</span>`
+        ? `<span class="status-ko">✗ Issue detected</span>`
         : `<span class="status-warn">⚠ Warning</span>`;
 
   const tableRows = categories

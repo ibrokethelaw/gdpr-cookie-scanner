@@ -44,6 +44,12 @@ describe("Scanner E2E", () => {
       result = await new Scanner(makeOptions("compliant-site.html")).run();
     });
 
+    it("records the response status and content type of the page request", () => {
+      const pageRequest = result.networkBeforeInteraction.find((request) => request.url.endsWith("compliant-site.html"));
+      expect(pageRequest?.responseStatus).toBe(200);
+      expect(pageRequest?.contentType).toContain("text/html");
+    });
+
     it("detects the consent modal", () => {
       expect(result.modal.detected).toBe(true);
     });

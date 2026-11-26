@@ -77,6 +77,8 @@ const PRIVACY_POLICY_TEXT_PATTERNS = [
   "datenschutz",
   "privacidad",
   "data\\s+protection",
+  "πολιτικ[ήη]\\s+απορρ[ήη]του",
+  "προστασ[ίι]α\\s+(?:προσωπικ[ώω]ν\\s+)?δεδομ[έε]νων",
 ];
 
 /**
@@ -130,6 +132,11 @@ type ButtonPatternSet = { accept: RegExp; reject: RegExp; preferences: RegExp };
  * When the language is unknown all locales are tested.
  */
 const PATTERNS_BY_LOCALE: Record<string, ButtonPatternSet> = {
+  el: {
+    accept: /αποδοχ[ήη]|αποδ[έε]χομαι|συμφων[ώω]|επιτρ[έε]πω/i,
+    reject: /απ[όο]ρριψη|απορρ[ίι]πτω|δεν αποδ[έε]χομαι|μ[όο]νο (?:τα )?απαρα[ίι]τητα/i,
+    preferences: /ρυθμ[ίι]σεις|προτιμ[ήη]σεις|διαχε[ίι]ριση|επιλογ[έε]ς/i,
+  },
   en: {
     // "continue" removed: too ambiguous ("Continue without accepting" must stay reject)
     accept:

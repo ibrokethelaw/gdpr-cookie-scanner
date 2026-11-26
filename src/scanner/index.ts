@@ -51,6 +51,7 @@ export class Scanner {
       session1.page,
       "before-interaction",
       this.options.strict,
+      this.options.url,
     );
 
     try {
@@ -113,6 +114,7 @@ export class Scanner {
       session1.page,
       "after-reject",
       this.options.strict,
+      this.options.url,
     );
 
     let cookiesAfterReject = cookiesBeforeInteraction;
@@ -160,6 +162,7 @@ export class Scanner {
       session2.page,
       "after-accept",
       this.options.strict,
+      this.options.url,
     );
 
     let cookiesAfterAccept: typeof cookiesBeforeInteraction = [];

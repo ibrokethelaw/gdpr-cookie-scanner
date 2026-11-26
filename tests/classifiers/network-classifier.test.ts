@@ -138,3 +138,17 @@ describe("classifyNetworkRequest", () => {
     });
   });
 });
+
+
+describe("strict mode with page context", () => {
+  it("does not classify an unknown request to the page host as third party", () => {
+    const result = classifyNetworkRequest("https://site.example/script.js", "script", true, "https://site.example/");
+    expect(result.requiresConsent).toBe(false);
+    expect(result.isThirdParty).toBe(false);
+  });
+  it("flags an unknown different host for review in strict mode", () => {
+    const result = classifyNetworkRequest("https://other.example/script.js", "script", true, "https://site.example/");
+    expect(result.requiresConsent).toBe(true);
+    expect(result.isThirdParty).toBe(true);
+  });
+});

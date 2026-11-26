@@ -249,12 +249,14 @@ ${row("Cookie behavior", breakdown.cookieBehavior, 25)}
       lines.push("✅ No non-essential cookie set before interaction.");
     }
 
-    if (persistAfterReject.length > 0) {
+    if (r.errors.some((e) => /reject/i.test(e))) {
+      lines.push("⚠️ Rejection was not tested; no conclusion can be drawn.");
+    } else if (persistAfterReject.length > 0) {
       lines.push(
         `❌ **${persistAfterReject.length} non-essential cookie(s)** persisting after rejection (RGPD violation).`,
       );
     } else {
-      lines.push("✅ Non-essential cookies are correctly removed after rejection.");
+      lines.push("✅ No new consent-requiring cookies detected after rejection.");
     }
 
     if (preInteractionTrackers.length > 0) {
@@ -434,7 +436,9 @@ ${rows.join("\n")}
 
     const lines: string[] = [];
 
-    if (violating.length > 0) {
+    if (r.errors.some((e) => /reject/i.test(e))) {
+      lines.push("⚠️ Rejection was not tested.\n");
+    } else if (violating.length > 0) {
       lines.push(`❌ **${violating.length} non-essential cookie(s)** detected after rejection:\n`);
     } else {
       lines.push("✅ No non-essential cookie detected after rejection.\n");
@@ -1014,9 +1018,9 @@ The **Description / Purpose** column is to be filled in by the DPO or technical 
       rule: "No non-essential cookie set after rejection",
       reference:
         "[GDPR Art. 7](https://gdpr-info.eu/art-7-gdpr/) · [CNIL Recommendation 2022](https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies)",
-      status: persistAfterReject.length === 0 ? ok : ko,
+      status: r.errors.some((e) => /reject/i.test(e)) ? warn : persistAfterReject.length === 0 ? ok : ko,
       detail:
-        persistAfterReject.length === 0
+        r.errors.some((e) => /reject/i.test(e)) ? "Not tested: rejection could not be completed" : persistAfterReject.length === 0
           ? "No new non-essential cookie set after rejection"
           : `${persistAfterReject.length} cookie(s) set after rejection: ${persistAfterReject.map((c) => `\`${c.name}\``).join(", ")}`,
     });

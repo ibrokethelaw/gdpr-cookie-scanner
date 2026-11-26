@@ -4,15 +4,16 @@ import { classifyNetworkRequest } from "../classifiers/network-classifier.js";
 
 export type NetworkPhase = "before-interaction" | "after-accept" | "after-reject";
 
-export function createNetworkInterceptor(page: Page, phase: NetworkPhase, strict = false) {
+export function createNetworkInterceptor(page: Page, phase: NetworkPhase, strict = false, targetUrl?: string) {
   const captured: NetworkRequest[] = [];
-  const responseMap = new Map<string, { status: number; contentType: string | null }>();
+  const requestMap = new Map<Request, NetworkRequest>();
 
   const onResponse = (response: Response) => {
-    responseMap.set(response.request().url(), {
-      status: response.status(),
-      contentType: response.headers()["content-type"] ?? null,
-    });
+    const item = requestMap.get(response.request());
+    if (item) {
+      item.responseStatus = response.status();
+      item.contentType = response.headers()["content-type"] ?? null;
+    }
   };
 
   const onRequest = (request: Request) => {
@@ -21,10 +22,12 @@ export function createNetworkInterceptor(page: Page, phase: NetworkPhase, strict
     // Skip data URIs and internal chrome requests
     if (url.startsWith("data:") || url.startsWith("chrome-extension:")) return;
 
-    const classification = classifyNetworkRequest(url, request.resourceType(), strict);
-    const meta = responseMap.get(url) ?? null;
+    const pageUrl = request.isNavigationRequest() && request.frame() === page.mainFrame()
+      ? url
+      : page.url().startsWith("http") ? page.url() : targetUrl;
+    const classification = classifyNetworkRequest(url, request.resourceType(), strict, pageUrl);
 
-    captured.push({
+    const item: NetworkRequest = {
       url,
       method: request.method(),
       resourceType: request.resourceType(),
@@ -34,9 +37,11 @@ export function createNetworkInterceptor(page: Page, phase: NetworkPhase, strict
       trackerName: classification.trackerName,
       requiresConsent: classification.requiresConsent,
       capturedAt: phase,
-      responseStatus: meta?.status ?? null,
-      contentType: meta?.contentType ?? null,
-    });
+      responseStatus: null,
+      contentType: null,
+    };
+    captured.push(item);
+    requestMap.set(request, item);
   };
 
   page.on("response", onResponse);

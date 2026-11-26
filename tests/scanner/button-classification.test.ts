@@ -271,3 +271,13 @@ describe("classifyButtonText — whitespace normalisation", () => {
     expect(classifyButtonText(" Accept\n\tall ", "en")).toBe("accept");
   });
 });
+
+
+describe("Greek consent labels", () => {
+  it("recognizes accept, reject and preferences", () => {
+    expect(classifyButtonText("Αποδοχή όλων", "el")).toBe("accept");
+    expect(classifyButtonText("Απόρριψη όλων", "el")).toBe("reject");
+    expect(classifyButtonText("Δεν αποδέχομαι", "el")).toBe("reject");
+    expect(classifyButtonText("Ρυθμίσεις", "el")).toBe("preferences");
+  });
+});

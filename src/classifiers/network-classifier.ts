@@ -12,6 +12,7 @@ export function classifyNetworkRequest(
   url: string,
   resourceType: string,
   strict = false,
+  pageUrl?: string,
 ): NetworkClassification {
   let hostname: string;
 
@@ -59,12 +60,17 @@ export function classifyNetworkRequest(
   }
 
   // In strict mode, unrecognised third-party requests are assumed to require consent
-  const isThirdParty = strict;
+  let isThirdParty = false;
+  try {
+    isThirdParty = pageUrl ? new URL(url).hostname !== new URL(pageUrl).hostname : strict;
+  } catch {
+    isThirdParty = strict;
+  }
   return {
     isThirdParty,
     trackerCategory: null,
     trackerName: null,
-    requiresConsent: strict,
+    requiresConsent: strict && isThirdParty,
   };
 }
 

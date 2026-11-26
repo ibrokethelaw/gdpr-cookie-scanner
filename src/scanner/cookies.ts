@@ -33,12 +33,12 @@ export function diffCookies(
   before: ScannedCookie[],
   after: ScannedCookie[],
 ): { added: ScannedCookie[]; removed: ScannedCookie[]; persisted: ScannedCookie[] } {
-  const beforeKeys = new Set(before.map((c) => `${c.domain}|${c.name}`));
-  const afterKeys = new Set(after.map((c) => `${c.domain}|${c.name}`));
+  const beforeKeys = new Set(before.map((c) => `${c.domain}|${c.path}|${c.name}`));
+  const afterKeys = new Set(after.map((c) => `${c.domain}|${c.path}|${c.name}`));
 
   return {
-    added: after.filter((c) => !beforeKeys.has(`${c.domain}|${c.name}`)),
-    removed: before.filter((c) => !afterKeys.has(`${c.domain}|${c.name}`)),
-    persisted: after.filter((c) => beforeKeys.has(`${c.domain}|${c.name}`)),
+    added: after.filter((c) => !beforeKeys.has(`${c.domain}|${c.path}|${c.name}`)),
+    removed: before.filter((c) => !afterKeys.has(`${c.domain}|${c.path}|${c.name}`)),
+    persisted: after.filter((c) => beforeKeys.has(`${c.domain}|${c.path}|${c.name}`)),
   };
 }
