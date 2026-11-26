@@ -1,6 +1,7 @@
 import { mkdir } from "fs/promises";
 import { join } from "path";
 import type { ScanOptions, ScanResult } from "../types.js";
+import type { Page } from "playwright";
 import { createBrowser, clearState, closeBrowser } from "./browser.js";
 import { captureCookies } from "./cookies.js";
 import { createNetworkInterceptor } from "./network.js";
@@ -13,6 +14,21 @@ import { analyzeCompliance } from "../analyzers/compliance.js";
 import { detectTcf } from "./tcf.js";
 
 type PhaseCallback = (message: string) => void;
+
+// A failed navigation must never be turned into a passing compliance report.
+async function loadTarget(page: Page, url: string, timeout: number): Promise<void> {
+  const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout });
+  if (!response) throw new Error(`No HTTP response for ${url}; scan aborted.`);
+  if (!response.ok()) {
+    throw new Error(`Target returned HTTP ${response.status()} at ${response.url()}; scan aborted. Check the URL and redirects.`);
+  }
+  const type = response.headers()["content-type"] ?? "";
+  if (type && !/\b(?:text\/html|application\/xhtml\+xml)\b/i.test(type)) {
+    throw new Error(`Target returned ${type}, not an HTML page; scan aborted.`);
+  }
+  // Long-lived connections should not make a valid HTML navigation fail.
+  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+}
 
 export class Scanner {
   constructor(private readonly options: ScanOptions) {}
@@ -38,12 +54,11 @@ export class Scanner {
     );
 
     try {
-      await session1.page.goto(this.options.url, {
-        waitUntil: "networkidle",
-        timeout: this.options.timeout,
-      });
+      await loadTarget(session1.page, this.options.url, this.options.timeout);
     } catch (err) {
-      errors.push(`Navigation timeout or error: ${String(err)}`);
+      interceptor1.stop();
+      await closeBrowser(session1);
+      throw new Error(`Initial navigation failed: ${String(err)}`);
     }
 
     // Give a moment for late-loading scripts
@@ -151,12 +166,11 @@ export class Scanner {
     let networkAfterAccept: typeof networkBeforeInteraction = [];
 
     try {
-      await session2.page.goto(this.options.url, {
-        waitUntil: "networkidle",
-        timeout: this.options.timeout,
-      });
+      await loadTarget(session2.page, this.options.url, this.options.timeout);
     } catch (err) {
-      errors.push(`Accept phase navigation timeout: ${String(err)}`);
+      interceptor4.stop();
+      await closeBrowser(session2);
+      throw new Error(`Accept phase navigation failed: ${String(err)}`);
     }
 
     // Give a moment for late-loading scripts even if networkidle timed out

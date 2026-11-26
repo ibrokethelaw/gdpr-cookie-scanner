@@ -31,6 +31,12 @@ describe("Scanner E2E", () => {
     };
   }
 
+  it("rejects a redirect to an HTTP 404 instead of reporting a passing score", async () => {
+    await expect(new Scanner(makeOptions("redirect-to-missing")).run()).rejects.toThrow(
+      /HTTP 404.*missing-page.*scan aborted/,
+    );
+  });
+
   describe("compliant-site.html", () => {
     let result: ScanResult;
 

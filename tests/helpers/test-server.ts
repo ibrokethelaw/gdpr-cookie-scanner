@@ -24,6 +24,16 @@ export interface TestServer {
  */
 export async function startTestServer(port = 0): Promise<TestServer> {
   const server = createServer(async (req, res) => {
+    if (req.url === "/redirect-to-missing") {
+      res.writeHead(302, { Location: "/missing-page" });
+      res.end();
+      return;
+    }
+    if (req.url === "/missing-page") {
+      res.writeHead(404, { "Content-Type": "text/html" });
+      res.end("Not found");
+      return;
+    }
     const urlPath = req.url === "/" ? "/index.html" : (req.url ?? "/");
     // Map /privacy-policy → privacy-policy.html or return a stub
     const filePath = urlPath.endsWith(".html")
